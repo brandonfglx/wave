@@ -1,0 +1,35 @@
+[project]
+name = "wave"
+version = "0.0.1"
+lang = "java"
+
+[paths]
+src = "src"
+tests = "tests"
+build = "build"
+
+[lang]
+main = "Main"
+release = "27"
+output = "{build}/classes"
+exts = ["java"]
+compiler = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/javac"
+runtime = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/java"
+archiver = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/jar"
+packager = "/opt/homebrew/Cellar/openjdk/27.0.1.1/libexec/openjdk.jdk/Contents/Home/bin/jpackage"
+build = ["{compiler}", "--release", "{release}", "-encoding", "UTF-8", "-d", "{output}", "-cp", "{classpath}", "@{sources_file}"]
+run = ["{runtime}", "-cp", "{run_classpath}", "{main}"]
+test-build = ["{compiler}", "--release", "{release}", "-encoding", "UTF-8", "-d", "{test_output}", "-cp", "{test_build_classpath}", "@{test_sources_file}"]
+test = ["{runtime}", "-cp", "{test_classpath}", "{test_main}", "--scan-class-path", "{test_output}", "--disable-banner"]
+pak-build = ["{archiver}", "--create", "--file", "{pak_main_jar}", "-C", "{output}", "."]
+pak = ["{packager}", "--type", "{pak_type}", "--input", "{pak_input}", "--main-jar", "{pak_main_jar_name}", "--main-class", "{main}", "--name", "{pak_name}", "--app-version", "{version}", "--dest", "{pak_output}"]
+test-output = "{build}/tests"
+test-main = "org.junit.platform.console.ConsoleLauncher"
+pak-output = "{build}/package"
+pak-type = "app-image"
+
+[lang.test-deps]
+"org.junit.platform:junit-platform-console-standalone" = "1.11.4"
+
+[repos]
+central = "https://repo1.maven.org/maven2"
