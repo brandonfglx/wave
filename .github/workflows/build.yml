@@ -1,0 +1,198 @@
+name: Build wave
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish with in vX.Y.Z format"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Resolve tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Resolve tag
+        id: tag
+        env: 
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$REF_NAME}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+  build:
+    name: Build ${{ matrix.platform }} (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            os: macos-latest
+            arch: aarch64
+            jpak_asset: jpak-aarch64-apple-darwin.tar.gz
+            package_dir: wave.app
+          - platform: linux
+            os: ubuntu-latest
+            arch: x86_64
+            jpak_asset: jpak-x86_64-unknown-linux-gnu.tar.gz
+            package_dir: wave
+          - platform: windows
+            os: windows-latest
+            arch: x86_64
+            jpak_asset: jpak-x86_64-pc-windows-msvc.zip
+            package_dir: wave
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+      - name: Set up JDK 27
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "27"
+      - name: Install jpak (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          JPAK_ASSET: ${{ matrix.jpak_asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/jpak"
+          base="https://github.com/brandonfglx/jpak/releases/latest/download"
+          curl -fsSL -o "$RUNNER_TEMP/$JPAK_ASSET" "$base/$JPAK_ASSET"
+          curl -fsSL -o "$RUNNER_TEMP/SHA256SUMS" "$base/SHA256SUMS"
+          expected="$(awk -v asset="$JPAK_ASSET" '$2 == asset { print $1 }' "$RUNNER_TEMP/SHA256SUMS")"
+          if [ -z "$expected" ]; then
+            echo "::error::No checksum found for $JPAK_ASSET"
+            exit 1
+          fi
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            actual="$(shasum -a 256 "$RUNNER_TEMP/$JPAK_ASSET" | awk '{ print $1 }')"
+          else
+            actual="$(sha256sum "$RUNNER_TEMP/$JPAK_ASSET" | awk '{ print $1 }')"
+          fi
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Checksum mismatch for $JPAK_ASSET"
+            exit 1
+          fi
+          tar -xzf "$RUNNER_TEMP/$JPAK_ASSET" -C "$RUNNER_TEMP/jpak"
+          chmod +x "$RUNNER_TEMP/jpak/jpak"
+          echo "$RUNNER_TEMP/jpak" >> "$GITHUB_OUTPUT"
+      - name: Install jpak (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JPAK_ASSET: ${{ matrix.jpak_asset }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "jpak"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $base = "https://github.com/brandonfglx/jpak/releases/latest/download"
+          $archive = Join-Path $env:RUNNER_TEMP $env:JPAK_ASSET
+          $sums = Join-Path $env:RUNNER_TEMP "SHA256SUMS"
+          Invoke-WebRequest -Uri "$base/$env:JPAK_ASSET" -OutFile $archive
+          Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile $archive
+          $expected = Get-Content $sums | Where-Object { $_ -match "\s+$([regex]::Escape($env:JPAK_ASSET))$" } | ForEach-Object { ($_ -split "\s+")[0] }
+          if (-not $expected) { throw "No checksum found for $env:JPAK_ASSET" }
+          $actual = (Get-Filehash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          if ($actual -ne $expected.ToLowerInvariant()) { throw "Checksum mismatch for $env:JPAK_ASSET" }
+          Expand-Archive -Path $archive -DestinationPath $dir -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
+      - name: Configure project.toml for CI
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          py="$(command -v python3 || command -v python)"
+          "$py" - <<'PY'
+          import os
+          import pathlib
+          import re
+          import sys
+
+          path = pathlib.Path("project.toml")
+          text = path.read_text(encoding="utf-8")
+
+          def replace(key, value):
+              global text
+              pattern = rf'(?m)^{re.escape(key)}\s*=\s*".*"$'
+              text, count = re.subn(pattern, f'{key} = "{value}"', text)
+              if count != 1:
+                  sys.exit(f"project.toml: expected exactly one '{key}' entry, found {count}")
+
+          replace("version", os.environ["VERSION"])
+          for key, tool in (
+              ("compiler", "javac"),
+              ("runtime", "java"),
+              ("archiver", "jar"),
+              ("packager", "jpackage"),
+          ):
+              replace(key, tool)
+
+          path.write_text(text, encoding="utf-8")
+          PY
+      - name: Package with jpak
+        run: jpak pak
+      - name: Archive app image (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          PACKAGE_DIR: ${{ matrix.package_dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -czf "dist/wave-${VERSION}-${PLATFORM}-${ARCH}.tar.gz" -C build/package "$PACKAGE_DIR"
+          ls -lh dist
+      - name: Archive app image (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          PACKAGE_DIR: ${{ matrix.package_dir }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zip = "dist/wave-$($env:VERSION)-$($env:PLATFORM)-$($env:ARCH).zip"
+          Compress-Archive -Path "build/package/$($env:PACKAGE_DIR)" -DestinationPath $zip
+          Get-Item $zip | Format-List Name, Length
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wave-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+  release:
+    name: Publish Release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          files: dist/*
+          generate_release_notes: true
