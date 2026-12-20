@@ -102,6 +102,18 @@ public class Track {
 		return c;
 	}
 
+	public TrackClip addClip(long startMs, long sourceOffsetMs, Clip clip) {
+		TrackClip c = new TrackClip(NEXT_CLIP_ID.getAndIncrement(), startMs, sourceOffsetMs, clip);
+		if (hasOverlap(c)) {
+			return null;
+		}
+
+		clips.add(c);
+		clips.sort(BY_START);
+		changed();
+		return c;
+	}
+
 	public TrackClip updateClip(long id, long startMs, Clip clip) {
 		int ind = findClipIndex(id);
 		if (ind < 0) {
