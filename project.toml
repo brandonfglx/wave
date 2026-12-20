@@ -9,7 +9,7 @@ tests = "tests"
 build = "build"
 
 [lang]
-main = "Main"
+main = "net.froglux.wave.Main"
 release = "27"
 output = "{build}/classes"
 exts = ["java"]
