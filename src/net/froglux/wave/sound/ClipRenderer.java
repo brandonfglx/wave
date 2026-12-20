@@ -8,4 +8,8 @@ public class ClipRenderer {
 	public static Sampler sampler(Clip clip, int outputSampleRate) {
 		return new Sampler(clip, outputSampleRate);
 	}
+
+	public static Sampler sampler(Clip clip, int outputSampleRate, long sourceOffsetMs) {
+		return new Sampler(clip, outputSampleRate, sourceOffsetMs);
+	}
 }

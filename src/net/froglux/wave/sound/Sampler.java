@@ -3,6 +3,7 @@ package net.froglux.wave.sound;
 public class Sampler {
 	private final Wave.WaveType type;
 	private final long sourceFrames;
+	private final long sourceOffsetFrames;
 	private final long fadeInFrames;
 	private final long fadeOutFrames;
 	private final double volume;
@@ -12,6 +13,10 @@ public class Sampler {
 	private final double sourceFramesPerOutputFrame;
 
 	public Sampler(Clip clip, int outputSampleRate) {
+		this(clip, outputSampleRate, 0);
+	}
+
+	public Sampler(Clip clip, int outputSampleRate, long sourceOffsetMs) {
 		this.type = clip.type();
 		this.freq = clip.freq();
 		this.sourceSampleRate = clip.sampleRate();
@@ -19,6 +24,7 @@ public class Sampler {
 		this.quantMax = (1L << (clip.bitRate() - 1)) - 1;
 		this.sourceFramesPerOutputFrame = clip.sampleRate() / outputSampleRate;
 		this.sourceFrames = Math.max(1L, Math.round(clip.durationMs() * (double) clip.sampleRate() / 1000));
+		this.sourceOffsetFrames = Math.round(sourceOffsetMs * (double) clip.sampleRate() / 1000);
 
 		long fadeIn = Math.round(clip.fadeInMs() * (double) clip.sampleRate() / 1000);
 		long fadeOut = Math.round(clip.fadeOutMs() * (double) clip.sampleRate() / 1000);
@@ -70,7 +76,8 @@ public class Sampler {
 			return 0;
 		}
 
-		double phase = (freq * index) / sourceSampleRate;
+		// Includes segment offset to preserve waveform after cuts - fade relative
+		double phase = (freq * (index + sourceOffsetFrames)) / sourceSampleRate;
 		phase -= Math.floor(phase);
 
 		double val = Wave.sample(type, phase) * volume;
