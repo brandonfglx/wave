@@ -537,8 +537,8 @@ public class PlaybackEngine implements AutoCloseable {
 		PlaybackState prev = state;
 		state = PlaybackState.STOPPED;
 		error(error);
-		if (prev != PlaybackState.PAUSED) {
-			stateChanged(PlaybackState.PAUSED);
+		if (prev != PlaybackState.STOPPED) {
+			stateChanged(PlaybackState.STOPPED);
 		}
 	}
 
