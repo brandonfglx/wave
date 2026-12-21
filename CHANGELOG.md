@@ -1,3 +1,7 @@
+Upcoming features:
+ - Project import / export - using a single file, the user can import values into `wave` to be parsed and played.
+ - Performance, responsiveness, and clean up - address issues with `wave` that can improve performance, increase GUI responsiveness, and clean up code.
+
 # Release v0.0.1
 What's new:
  - Clip: a singular frequency that can a miriad of wave types (Square, Triangle, Sine, Sawtooth) and other properties
