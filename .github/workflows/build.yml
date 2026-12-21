@@ -30,6 +30,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="${INPUT_TAG:-$REF_NAME}"
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.+][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Tag '$tag' must use vX.Y.Z format"
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
   build:
@@ -91,7 +95,7 @@ jobs:
           fi
           tar -xzf "$RUNNER_TEMP/$JPAK_ASSET" -C "$RUNNER_TEMP/jpak"
           chmod +x "$RUNNER_TEMP/jpak/jpak"
-          echo "$RUNNER_TEMP/jpak" >> "$GITHUB_OUTPUT"
+          echo "$RUNNER_TEMP/jpak" >> "$GITHUB_PATH"
       - name: Install jpak (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -105,13 +109,17 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP $env:JPAK_ASSET
           $sums = Join-Path $env:RUNNER_TEMP "SHA256SUMS"
           Invoke-WebRequest -Uri "$base/$env:JPAK_ASSET" -OutFile $archive
-          Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile $archive
+          Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile $sums
           $expected = Get-Content $sums | Where-Object { $_ -match "\s+$([regex]::Escape($env:JPAK_ASSET))$" } | ForEach-Object { ($_ -split "\s+")[0] }
           if (-not $expected) { throw "No checksum found for $env:JPAK_ASSET" }
           $actual = (Get-Filehash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
           if ($actual -ne $expected.ToLowerInvariant()) { throw "Checksum mismatch for $env:JPAK_ASSET" }
           Expand-Archive -Path $archive -DestinationPath $dir -Force
           Add-Content -Path $env:GITHUB_PATH -Value $dir
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
       - name: Configure project.toml for CI
         shell: bash
         env:
