@@ -52,7 +52,7 @@ Each component has its own functions, but they both together to achieve the foll
 	- Transfomrer: a visual way of transforming clips. Use the tools in the toolbar (fade, volume, and trim) to alter the clip and the sound it produces
 	- The GUI also gives the user the option to export their project into a `wav` file - under Files in the menubar
 
-# Shortcuts
+## Shortcuts
 ```
 Space: toggle play/pause
 Delete / Backspace: delete selected clip
