@@ -3,16 +3,17 @@
 	<picture>
 		<img src="./resources/demo/demo.png" alt="wave demo">
 	</picture>
-	<h2>An interactive playground for sound waves, entirely made in Java</h2>
+	<h2>An interactive playground for sound waves made entirely made in Java</h2>
 </div>
 
-[!NOTE]
+> [!NOTE]
 > `wave` is made using [`jpak`](https://github.com/brandonfglx/jpak), a non-standard package manager. See [Building From Source](#building-from-source) for more information.
 
 ## Quick Start
  1. Head to [Releases](https://github.com/brandonfglx/wave/releases/latest) and download the archive that corresponds with your operating system and CPU architecture.
  2. Extract the application from the archive (the file extension will depend on your operating system - i.e. `.app` for macOS, etc.)
- 3. Launch the application
+ 3. (macOS only): Remove the quarantine from the app: `xattr -d com.apple.quarantine wave.app`
+ 4. Launch the application
 
 Hooray, you have started `wave`! Feel free to mess around with the settings and see what different kinds of sounds (or even music) you can make!
 
@@ -52,10 +53,12 @@ Each component has its own functions, but they both together to achieve the foll
 	- The GUI also gives the user the option to export their project into a `wav` file - under Files in the menubar
 
 # Shortcuts
+```
 Space: toggle play/pause
 Delete / Backspace: delete selected clip
 V: set the timeline tool to the pointer
 B: set the timeline tool to the snipper
+```
 
 ## License
 `wave` is licensed under [GNU General Public License Version 3](./LICENSE).
