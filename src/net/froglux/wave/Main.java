@@ -1,16 +1,18 @@
 package net.froglux.wave;
 
-import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+
+import net.froglux.wave.gui.Theme;
+import net.froglux.wave.gui.WaveController;
+import net.froglux.wave.gui.WaveFrame;
 
 public class Main {
 	public static void main(String[] args) {
-		JFrame frame = new JFrame("wave");
-		frame.setSize(1280, 720);
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		frame.setLocationRelativeTo(null);
-
-		// Components
-
-		frame.setVisible(true);
+		SwingUtilities.invokeLater(() -> {
+			Theme.apply();
+			WaveController controller = new WaveController();
+			WaveFrame frame = new WaveFrame(controller);
+			frame.setVisible(true);
+		});
 	}
 }
