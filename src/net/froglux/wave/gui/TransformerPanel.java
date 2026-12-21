@@ -271,6 +271,12 @@ public class TransformerPanel extends JPanel {
 				long startMs = previewClip != null ? previewStart : placement.startMs();
 				long offsetMs = previewClip != null ? previewOffset : placement.sourceOffsetMs();
 				long duration = Math.max(1, clip.durationMs());
+				
+				boolean trimming = previewClip != null && dragBase != null
+						&& (dragKind == DragKind.TRIM_LEFT || dragKind == DragKind.TRIM_RIGHT);
+				long plotDuration = trimming ? Math.max(1, dragBase.clip().durationMs()) : duration;
+				long segmentStartLocal = trimming ? previewStart - dragBase.startMs() : 0;
+				long segmentEndLocal = segmentStartLocal + duration;
 
 				g2d.setColor(new Color(0x3a3a3a));
 				for (double val : new double[] { -0.5, 0.5 }) {
@@ -280,10 +286,10 @@ public class TransformerPanel extends JPanel {
 				g2d.setColor(Theme.BORDER);
 				g2d.drawLine(plot.x, mid, plot.x + plot.width, mid);
 
-				long step = gridStep(duration, plot.width);
+				long step = gridStep(plotDuration, plot.width);
 				g2d.setFont(Theme.MONO_FONT.deriveFont(10f));
-				for (long t = 0; t <= duration; t += step) {
-					int x = xForMs(plot, t, duration);
+				for (long t = 0; t <= plotDuration; t += step) {
+					int x = xForMs(plot, t, plotDuration);
 					g2d.setColor(new Color(0x3a3a3a));
 					g2d.drawLine(x, plot.y, x, plot.y + plot.height);
 					g2d.setColor(Theme.TEXT_DIM);
@@ -297,8 +303,15 @@ public class TransformerPanel extends JPanel {
 				g2d.setColor(Theme.ACCENT);
 				g2d.setStroke(new BasicStroke(1f));
 				for (int px = 0; px < plot.width; px++) {
-					long from = totalFrames * px / plot.width;
-					long to = totalFrames * (px + 1L) / plot.width;
+					long localFrom = plotDuration * px / plot.width;
+					long localTo = plotDuration * (px + 1L) / plot.width;
+					if (trimming && (localTo <= segmentStartLocal || localFrom >= segmentEndLocal)) {
+						continue;
+					}
+					long segFrom = Math.clamp(localFrom - segmentStartLocal, 0, duration);
+					long segTo = Math.clamp(localTo - segmentStartLocal, 0, duration);
+					long from = totalFrames * segFrom / duration;
+					long to = totalFrames * segTo / duration;
 					int subSteps = (int) Math.clamp(to - from, 1, 16);
 					double min = Double.POSITIVE_INFINITY;
 					double max = Double.NEGATIVE_INFINITY;
@@ -316,17 +329,17 @@ public class TransformerPanel extends JPanel {
 
 				g2d.setColor(Theme.TEXT);
 				if (clip.fadeInMs() > 0) {
-					drawFade(g2d, plot, mid, amp, clip, true);
+					drawFade(g2d, plot, mid, amp, clip, true, segmentStartLocal, plotDuration);
 				}
 				if (clip.fadeOutMs() > 0) {
-					drawFade(g2d, plot, mid, amp, clip, false);
+					drawFade(g2d, plot, mid, amp, clip, false, segmentStartLocal, plotDuration);
 				}
 
 				switch (controller.transformerTool()) {
 					case FADE -> {
 						int handleY = mid - (int) Math.round(clip.volume() * amp);
-						handle(g2d, xForMs(plot, clip.fadeInMs(), duration), handleY);
-						handle(g2d, xForMs(plot, duration - clip.fadeOutMs(), duration), handleY);
+						handle(g2d, xForMs(plot, segmentStartLocal + clip.fadeInMs(), plotDuration), handleY);
+						handle(g2d, xForMs(plot, segmentStartLocal + duration - clip.fadeOutMs(), plotDuration), handleY);
 					}
 					case VOLUME -> {
 						int y = volumeY(plot, clip.volume());
@@ -335,17 +348,20 @@ public class TransformerPanel extends JPanel {
 						handle(g2d, plot.x + plot.width / 2, y);
 					}
 					case TRIM -> {
+						int leftX = xForMs(plot, segmentStartLocal, plotDuration);
+						int rightX = xForMs(plot, segmentEndLocal, plotDuration);
 						g2d.setColor(Theme.ACCENT);
-						g2d.drawLine(plot.x, plot.y, plot.x, plot.y + plot.height);
-						g2d.drawLine(plot.x + plot.width, plot.y, plot.x + plot.width, plot.y + plot.height);
-						handle(g2d, plot.x, plot.y + 8);
-						handle(g2d, plot.x + plot.width, plot.y + 8);
+						g2d.drawLine(leftX, plot.y, leftX, plot.y + plot.height);
+						g2d.drawLine(rightX, plot.y, rightX, plot.y + plot.height);
+						handle(g2d, leftX, plot.y + 8);
+						handle(g2d, rightX, plot.y + 8);
 					}
 				}
 
 				long position = controller.positionMs();
 				if (position >= startMs && position < startMs + duration) {
-					int x = xForMs(plot, position - startMs, duration);
+					long originStart = trimming ? dragBase.startMs() : startMs;
+					int x = xForMs(plot, position - originStart, plotDuration);
 					g2d.setColor(Theme.TEXT);
 					g2d.drawLine(x, plot.y, x, plot.y + plot.height);
 				}
@@ -365,7 +381,8 @@ public class TransformerPanel extends JPanel {
 			}
 		}
 
-		private void drawFade(Graphics2D g2, Rectangle plot, int mid, int amp, Clip clip, boolean fadeIn) {
+		private void drawFade(Graphics2D g2, Rectangle plot, int mid, int amp, Clip clip, boolean fadeIn,
+				long originLocal, long plotDuration) {
 			int steps = 40;
 			int prevX = 0;
 			int prevTop = 0;
@@ -379,11 +396,11 @@ public class TransformerPanel extends JPanel {
 				if (fadeIn) {
 					local = Math.round(fraction * clip.fadeInMs());
 				} else {
-					local = clip.durationMs() - Math.round(fraction * clip.fadeOutMs());
+					local = (clip.durationMs() - clip.fadeOutMs()) + Math.round(fraction * clip.fadeOutMs());
 					envelope = 0.5 * (1 - Math.cos(Math.PI * (1 - fraction)));
 				}
 
-				int x = xForMs(plot, local, Math.max(1, clip.durationMs()));
+				int x = xForMs(plot, originLocal + local, plotDuration);
 				int top = mid - (int) Math.round(envelope * clip.volume() * amp);
 				int bottom = mid + (int) Math.round(envelope * clip.volume() * amp);
 				
