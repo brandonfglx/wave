@@ -32,6 +32,7 @@ public class TrackHeadersPanel extends JPanel {
 		private final JToggleButton soloButton;
 		private final JSlider volumeSlider;
 		private final JPanel topPanel;
+		private final JPanel buttonsPanel;
 		private boolean updating;
 
 		public HeaderRow(Track track) {
@@ -59,11 +60,11 @@ public class TrackHeadersPanel extends JPanel {
 			soloButton.addActionListener(e -> controller.setTrackSolo(trackId, soloButton.isSelected()));
 
 			topPanel = new JPanel(new BorderLayout(6, 0));
-			JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
-			buttons.add(muteButton);
-			buttons.add(soloButton);
+			buttonsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
+			buttonsPanel.add(muteButton);
+			buttonsPanel.add(soloButton);
 			topPanel.add(nameLabel, BorderLayout.CENTER);
-			topPanel.add(buttons, BorderLayout.EAST);
+			topPanel.add(buttonsPanel, BorderLayout.EAST);
 
 			volumeSlider = new JSlider(0, 100, (int) Math.round(track.volume() * 100));
 			Theme.styleSlider(volumeSlider);
@@ -101,6 +102,7 @@ public class TrackHeadersPanel extends JPanel {
 				setBackground(bg);
 
 				topPanel.setBackground(bg);
+				buttonsPanel.setBackground(bg);
 				nameLabel.setText(track.name());
 				muteButton.setSelected(track.muted());
 				soloButton.setSelected(track.solo());

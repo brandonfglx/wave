@@ -21,7 +21,6 @@ public class Icons {
 		POINTER,
 		SNIP,
 		MAGNET,
-		FIT,
 		ZOOM_IN,
 		ZOOM_OUT
 	}
@@ -50,10 +49,6 @@ public class Icons {
 
 	public static Icon magnet(Color color) {
 		return new SimpleIcon(Kind.MAGNET, color);
-	}
-
-	public static Icon fit(Color color) {
-		return new SimpleIcon(Kind.FIT, color);
 	}
 
 	public static Icon zoomIn(Color color) {
@@ -96,7 +91,6 @@ public class Icons {
 			try {
 				g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 				g2d.setColor(color);
-				g2d.setColor(color);
 				g2d.setStroke(new BasicStroke(1.5f));
 
 				switch (kind) {
@@ -127,16 +121,6 @@ public class Icons {
 						g2d.drawArc(x + 3, y + 2, 10, 10, 180, 180);
 						g2d.drawLine(x + 3, y + 7, x + 3, y + 13);
 						g2d.drawLine(x + 13, y + 7, x + 13, y + 13);
-					}
-					case FIT -> {
-						g2d.drawLine(x + 2, y + 6, x + 2, y + 2);
-						g2d.drawLine(x + 2, y + 2, x + 6, y + 2);
-						g2d.drawLine(x + 10, y + 2, x + 14, y + 2);
-						g2d.drawLine(x + 14, y + 2, x + 14, y + 6);
-						g2d.drawLine(x + 14, y + 10, x + 14, y + 14);
-						g2d.drawLine(x + 14, y + 14, x + 10, y + 14);
-						g2d.drawLine(x + 6, y + 14, x + 2, y + 14);
-						g2d.drawLine(x + 2, y + 14, x + 2, y + 10);
 					}
 					case ZOOM_IN, ZOOM_OUT -> {
 						g2d.drawOval(x + 2, y + 2, 8, 8);

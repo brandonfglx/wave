@@ -153,7 +153,7 @@ public class TimelinePanel extends JPanel {
 						previewEnd = dragBase.endMs();
 						previewOffset = dragBase.sourceOffsetMs() + delta;
 
-						int fadeIn = delta > 0 ? (int) Math.max(0, base.fadeInMs() - delta) : base.fadeInMs();
+						int fadeIn = delta > 0 ? (int) Math.max(0, base.fadeInMs() - delta) : (int) Math.min(previewEnd - previewStart, base.fadeInMs() - delta);
 						previewClip = TransformerPanel.copy(base, base.type(), (int) (previewEnd - previewStart), base.volume(), fadeIn, base.fadeOutMs(), base.sampleRate(), base.bitRate(), base.freq());
 						previewValid = canPlace(dragTrackId, dragBase.id(), previewStart, previewEnd);
 					}
@@ -427,13 +427,23 @@ public class TimelinePanel extends JPanel {
 			int amp = Math.max(1, (waveBottom - waveTop) / 2 - 1);
 			int innerWidth = rect.width - 2;
 
+			int pxStart = 0;
+			int pxEnd = innerWidth;
+			Rectangle visible = g2d.getClipBounds();
+			if (visible != null) {
+				int visibleStart = Math.max(rect.x + 1, visible.x);
+				int visibleEnd = Math.min(rect.x + rect.width - 1, visible.x + visible.width);
+				pxStart = visibleStart - (rect.x + 1);
+				pxEnd = visibleEnd - (rect.x + 1);
+			}
+
 			int rate = Math.max(1, (int) clip.sampleRate());
 			Sampler sampler = new Sampler(clip, rate, offset);
 			long totalFrames = ClipRenderer.outputFrameCount(clip, rate);
 			g2d.setColor(audible ? Theme.ACCENT : Theme.TEXT_DIM);
 			g2d.setStroke(new BasicStroke(1f));
 
-			for (int px = 0; px < innerWidth; px++) {
+			for (int px = pxStart; px < pxEnd; px++) {
 				long from = totalFrames * px / innerWidth;
 				long to = totalFrames * (px + 1L) / innerWidth;
 				int subSteps = (int) Math.clamp(to - from, 1, 8);

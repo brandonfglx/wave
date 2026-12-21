@@ -76,6 +76,7 @@ public class InspectorPanel extends JPanel {
 		fadeOutSpinner = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 5));
 
 		sampleRateCombo = new JComboBox<>(SAMPLE_RATES);
+		sampleRateCombo.setEditable(true);
 		bitRateCombo = new JComboBox<>(BIT_RATES);
 
 		trackLabel = Theme.monoLabel("-");
@@ -241,10 +242,6 @@ public class InspectorPanel extends JPanel {
 			fadeInSpinner.setValue(clip.fadeInMs());
 			fadeOutSpinner.setValue(clip.fadeOutMs());
 			sampleRateCombo.setSelectedItem(Integer.valueOf((int) clip.sampleRate()));
-			if (!Integer.valueOf((int) clip.sampleRate()).equals(sampleRateCombo.getSelectedItem())) {
-				sampleRateCombo.addItem(Integer.valueOf((int) clip.sampleRate()));
-				sampleRateCombo.setSelectedItem(Integer.valueOf((int) clip.sampleRate()));
-			}
 			bitRateCombo.setSelectedItem(clip.bitRate());
 
 			controller.selectedTrack().ifPresent(track -> trackLabel.setText(track.name()));
@@ -264,11 +261,34 @@ public class InspectorPanel extends JPanel {
 	}
 
 	private Clip buildClip() {
-		if (typeCombo.getSelectedItem() == null || sampleRateCombo.getSelectedItem() == null || bitRateCombo.getSelectedItem() == null) {
+		if (typeCombo.getSelectedItem() == null || bitRateCombo.getSelectedItem() == null) {
 			return null;
 		}
 
-		return new Clip((WaveType) typeCombo.getSelectedItem(), ((Number) durationSpinner.getValue()).intValue(), volumeSlider.getValue() / 100.0, ((Number) fadeInSpinner.getValue()).intValue(), ((Number) fadeOutSpinner.getValue()).intValue(), ((Number) sampleRateCombo.getSelectedItem()).floatValue(), ((Number) bitRateCombo.getSelectedItem()).intValue(), ((Number) freqSpinner.getValue()).doubleValue());
+		Double sampleRate = parseNumber(sampleRateCombo.getSelectedItem());
+		if (sampleRate == null) {
+			return null;
+		}
+
+		try {
+			return new Clip((WaveType) typeCombo.getSelectedItem(), ((Number) durationSpinner.getValue()).intValue(), volumeSlider.getValue() / 100.0, ((Number) fadeInSpinner.getValue()).intValue(), ((Number) fadeOutSpinner.getValue()).intValue(), sampleRate.floatValue(), ((Number) bitRateCombo.getSelectedItem()).intValue(), ((Number) freqSpinner.getValue()).doubleValue());
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	private static Double parseNumber(Object value) {
+		if (value instanceof Number number) {
+			return number.doubleValue();
+		}
+		if (value instanceof String text) {
+			try {
+				return Double.valueOf(text.trim());
+			} catch (NumberFormatException e) {
+				return null;
+			}
+		}
+		return null;
 	}
 
 	private void commit() {
@@ -286,9 +306,5 @@ public class InspectorPanel extends JPanel {
 		if (!controller.replaceSelectedClip(clip)) {
 			populate(true);
 		}
-	}
-
-	public void refresh() {
-		populate(true);
 	}
 }

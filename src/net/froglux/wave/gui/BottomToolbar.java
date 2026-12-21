@@ -121,7 +121,7 @@ public class BottomToolbar extends JPanel {
 
 	private void sync() {
 		pointerButton.setSelected(controller.timelineTool() == TimelineTool.POINTER);
-		pointerButton.setSelected(controller.timelineTool() == TimelineTool.SNIP);
+		snipButton.setSelected(controller.timelineTool() == TimelineTool.SNIP);
 		snapButton.setSelected(controller.snap());
 		
 		Theme.refreshToggle(pointerButton);

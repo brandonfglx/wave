@@ -67,7 +67,7 @@ public class Sampler {
 
 	public void render(long startLocalFrame, float[] dest, int offset, int frameCount) {
 		for (int i = 0; i < frameCount; i++) {
-			dest[offset + 1] = (float) sampleAt(startLocalFrame + i);
+			dest[offset + i] = (float) sampleAt(startLocalFrame + i);
 		}
 	}
 

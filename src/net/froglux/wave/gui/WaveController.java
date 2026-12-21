@@ -1,6 +1,5 @@
 package net.froglux.wave.gui;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -133,7 +132,9 @@ public class WaveController implements AutoCloseable {
 		for (Consumer<String> listener : statusListeners) {
 			try {
 				listener.accept(this.status);
-			} catch (RuntimeException _) {}
+			} catch (RuntimeException e) {
+				e.printStackTrace();
+			}
 		}
 	}
 
@@ -153,7 +154,9 @@ public class WaveController implements AutoCloseable {
 		for (Runnable listener : changeListeners) {
 			try {
 				listener.run();
-			} catch (RuntimeException _) {}
+			} catch (RuntimeException e) {
+				e.printStackTrace();
+			}
 		}
 	}
 
@@ -161,7 +164,7 @@ public class WaveController implements AutoCloseable {
 		for (Runnable listener : positionListeners) {
 			try {
 				listener.run();
-			} catch (RuntimeException _) {}
+			} catch (RuntimeException e) { e.printStackTrace(); }
 		}
 	}
 
@@ -254,6 +257,10 @@ public class WaveController implements AutoCloseable {
 		Optional<Track> found = project.findTrack(trackId);
 		if (found.isEmpty()) {
 			setStatus("Track not found");
+			return null;
+		}
+		if (!validateClip(clip)) {
+			setStatus("Invalid clip values");
 			return null;
 		}
 
@@ -531,9 +538,5 @@ public class WaveController implements AutoCloseable {
 		long secs = (clamped % 60_000) / 1_000;
 		long millis = clamped % 1_000;
 		return "%02d:%02d.%03d".formatted(mins, secs, millis);
-	}
-
-	public static List<Track> tracksOf(Project project) {
-		return project.tracks();
 	}
 }

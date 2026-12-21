@@ -47,10 +47,6 @@ public class TimelineView extends JPanel {
 		refreshSizes();
 	}
 
-	public TimelinePanel lanes() {
-		return lanes;
-	}
-
 	public JScrollPane scrollPane() {
 		return scrollPane;
 	}

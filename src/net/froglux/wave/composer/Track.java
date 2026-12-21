@@ -200,7 +200,10 @@ public class Track {
 	}
 
 	public TrackClip replaceClip(long id, Clip clip) {
-		TrackClip old = getClip(id).orElseThrow();
+		TrackClip old = getClip(id).orElse(null);
+		if (old == null) {
+			return null;
+		}
 		return updateClip(id, old.startMs(), clip);
 	}
 

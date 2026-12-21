@@ -42,9 +42,16 @@ public class PlaybackEngine implements AutoCloseable {
 				return result.get();
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
-				return null;
+				throw new IllegalStateException("Interrupted while waiting for playback", e);
 			} catch (ExecutionException e) {
-				return null;
+				Throwable cause = e.getCause();
+				if (cause instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (cause instanceof Error error) {
+					throw error;
+				}
+				throw new IllegalStateException("Playback command failed", cause);
 			}
 		}
 	}
